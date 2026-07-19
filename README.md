@@ -1,41 +1,108 @@
 # Solar CRM Platform
 
-A complete, single-tenant CRM built for a solar-installation business:
-lead capture → sales pipeline → invoicing, across a web app, a mobile PWA, and a
-background integration service. Includes an AI analytics layer for insights and predictions.
+A complete CRM built for a solar-installation business: lead capture → sales pipeline →
+project delivery → invoicing, with multi-channel communication and AI-driven follow-up
+automation. Spans a web app, a REST API, and a dedicated integration service.
 
 > Built as client work. This README describes the engineering only — no client data,
-> names, or credentials are included.
+> names, domains, or credentials are included.
 
 ---
 
-## What it does
+## Architecture at a glance
 
-- **Lead capture → pipeline → invoicing** — the full customer journey in one system
-- **Multi-surface** — web app, mobile PWA, and a background integration service
-- **Integrations** — email (IMAP/SMTP), calendar, and lead-ad sync
-- **AI analytics** — natural-language queries over the CRM data, ML lead scoring,
-  conversion-probability predictions, best-contact-time modelling, scheduled reports
+```
+  Facebook Leads · Gmail · Google Calendar · 3CX · Voice
+        │  (webhooks / polling)
+        ▼
+  ┌──────────────────────────┐        ┌──────────────────────┐
+  │ integrator (NestJS)      │        │ analytics (FastAPI)  │
+  │ email·sms·messenger·voice│        │ NLQ · ML predictions │
+  │ follow-up agents · cron  │        └──────────┬───────────┘
+  └───────────┬──────────────┘                   │
+              │ HTTP / DB events                  │ reads
+              ▼                                   ▼
+  ┌──────────────────────────┐        ┌──────────────────────┐
+  │ twenty-api (NestJS)      │◄──────►│ PostgreSQL (~35 ent.)│
+  │ 35+ modules · RBAC       │  TypeORM│ LISTEN/NOTIFY triggers│
+  └───────────┬──────────────┘        └──────────────────────┘
+              │ REST                         ▲
+              ▼                              │ BullMQ (Redis)
+  ┌──────────────────────────┐        ┌──────────────────────┐
+  │ twenty-web (Next.js 15)  │        │ sms-send · email-send│
+  │ React 19 · Mapbox        │        └──────────────────────┘
+  └──────────────────────────┘
+```
 
-## How it's built
+## Components
 
-| Component | Tech |
-|-----------|------|
-| API | NestJS (JWT auth, role-based access) |
-| Web app | Next.js 15 |
-| Analytics service | Python / FastAPI + ML models |
-| Mobile | Progressive Web App |
-| Database | PostgreSQL (large multi-table schema) |
-| Automation | Scheduled sync jobs, event listeners, circuit-breaker failover |
+| App | Role | Stack |
+|-----|------|-------|
+| **twenty-api** | CRM core — business logic, auth, audit | NestJS 11, TypeORM, JWT + bcrypt, role-based permissions |
+| **twenty-web** | Operator UI | Next.js 15 (App Router), React 19, TanStack Query, Radix UI, Mapbox GL |
+| **integrator** | Multi-channel integration + automation hub | NestJS, BullMQ, `@nestjs/schedule` |
+| **analytics** | Ask-your-data insights | Python / FastAPI + ML models |
 
-## Engineering notes
+## Backend modules (twenty-api)
 
-- **Event-driven automation** — database change-listeners trigger downstream
-  workflows (notifications, sequences) rather than polling everything.
-- **Resilient integrations** — external syncs (email, calendar, ad platforms) use
-  circuit breakers with exponential backoff so one failing account can't stall the rest.
-- **Ask-your-data analytics** — a natural-language layer turns plain questions into
-  insights, backed by ML models for scoring and prediction.
+35+ domain modules, grouped:
+
+- **Leads** — public-leads, lead-source-tracking, pending-leads
+- **Solar** — solar-projects, solar-proposals, equipment, rebate-scraper
+- **CRM core** — people, jobs, contact-notes, contact-merge
+- **Transactions** — invoices, payments, proposals, documents
+- **Automation** — messenger-bot, notifications, workflow-instance, automation-rule
+- **Ops** — analytics, bot-monitoring, support-tickets, compliance-dashboard
+
+## Integration & automation (integrator)
+
+The integration service is where the system earns its keep — turning inbound signals
+into pipeline actions:
+
+| Channel | Handling |
+|---------|----------|
+| Email | IMAP/SMTP sync, template render, BullMQ `email-send` |
+| SMS | Outbound delivery via BullMQ `sms-send` |
+| Facebook | Lead-ad ingestion + daily ad-insights cron |
+| Messenger | Webhook-driven, signature-verified conversations |
+| Calendar / Phone / Voice | Google Calendar, 3CX, voice agent |
+| Follow-up agents | LLM-driven re-engagement, post-install, support chat |
+
+**Scheduled + event-driven:**
+- `@Cron` jobs — ad insights (daily), follow-up agent (every 2h), post-install (daily),
+  stage progression (hourly).
+- **Postgres LISTEN/NOTIFY** — standalone listeners react to person/proposal changes
+  (e.g. a proposal acceptance kicks off the post-acceptance workflow) instead of polling.
+- **Automation rules** — an entity-agnostic trigger → action framework stored in the DB.
+
+## Data model highlights
+
+~35 entities. Core ones:
+
+- `person` — contact/lead record (status, tags, timestamps)
+- `solar_project` — installation (system size, panel brand, status, completion date)
+- `invoice` / `payment` — billing
+- `job` — service requests
+- `workflow_instance` / `workflow_step` — automation execution tracking
+- `automation_rule` — trigger/action templates
+- `activity_log` — audit + agent-action trail
+- `equipment_item` / `project_equipment` — equipment catalog & links
+
+## Analytics service
+
+A separate Python / FastAPI service provides natural-language queries over the CRM data
+plus ML models for lead scoring, conversion-probability prediction, best-contact-time
+modelling, and scheduled reporting.
+
+## Folder structure
+
+```
+apps/
+  twenty-api/   src/modules/*         (CRM domains)
+  twenty-web/   src/app/{(auth),(dashboard),(public)}
+  integrator/   src/{email,sms,messenger,facebook,google,agents,compliance,…}
+database-migrations/   n8n-workflows/   email-templates/   chatbot-widget/
+```
 
 ---
 
