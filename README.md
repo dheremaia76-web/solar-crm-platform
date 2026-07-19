@@ -1,8 +1,8 @@
 # Solar CRM Platform
 
-A full sales-and-operations platform built for a solar-installation business:
-lead capture → sales pipeline → invoicing, across a web app, a mobile PWA, and an
-integration service. Also includes an AI analytics layer for insights and predictions.
+A complete, single-tenant CRM built for a solar-installation business:
+lead capture → sales pipeline → invoicing, across a web app, a mobile PWA, and a
+background integration service. Includes an AI analytics layer for insights and predictions.
 
 > Built as client work. This README describes the engineering only — no client data,
 > names, or credentials are included.
@@ -11,7 +11,7 @@ integration service. Also includes an AI analytics layer for insights and predic
 
 ## What it does
 
-- **Lead capture → pipeline → invoicing** — the full journey in one system
+- **Lead capture → pipeline → invoicing** — the full customer journey in one system
 - **Multi-surface** — web app, mobile PWA, and a background integration service
 - **Integrations** — email (IMAP/SMTP), calendar, and lead-ad sync
 - **AI analytics** — natural-language queries over the CRM data, ML lead scoring,
